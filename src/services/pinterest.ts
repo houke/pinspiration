@@ -72,6 +72,7 @@ async function raceProxies(
     buildUrl: (url: string) => string;
     extractContent: (text: string) => string;
   }> = [
+    // AllOrigins - Most reliable, returns JSON
     {
       buildUrl: (url) =>
         `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
@@ -84,8 +85,42 @@ async function raceProxies(
         }
       },
     },
+    // Cloudflare Workers - Fast and reliable
+    {
+      buildUrl: (url) =>
+        `https://test.cors.workers.dev/?${encodeURIComponent(url)}`,
+      extractContent: (text) => text,
+    },
+    // Cors.sh - Simple and fast
+    {
+      buildUrl: (url) => `https://cors.sh/${url}`,
+      extractContent: (text) => text,
+    },
+    // X2U - Direct prepend style
+    {
+      buildUrl: (url) => `https://cors.x2u.in/${url}`,
+      extractContent: (text) => text,
+    },
+    // CodeTabs - Established service
+    {
+      buildUrl: (url) =>
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+      extractContent: (text) => text,
+    },
+    // CorsProxy.io - Reliable fallback
     {
       buildUrl: (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+      extractContent: (text) => text,
+    },
+    // TheBugging - Additional fallback
+    {
+      buildUrl: (url) =>
+        `https://cors-proxy.thebugging.com/?url=${encodeURIComponent(url)}`,
+      extractContent: (text) => text,
+    },
+    // Cors.eu.org - Another option
+    {
+      buildUrl: (url) => `https://cors.eu.org/${url}`,
       extractContent: (text) => text,
     },
   ];
@@ -151,7 +186,13 @@ async function resolveShortlink(shortUrl: string): Promise<string | null> {
     // In browser, use CORS proxies to resolve the redirect
     const corsProxies = [
       `https://api.allorigins.win/raw?url=${encodeURIComponent(shortUrl)}`,
+      `https://test.cors.workers.dev/?${encodeURIComponent(shortUrl)}`,
+      `https://cors.sh/${shortUrl}`,
+      `https://cors.x2u.in/${shortUrl}`,
+      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(shortUrl)}`,
       `https://corsproxy.io/?${encodeURIComponent(shortUrl)}`,
+      `https://cors-proxy.thebugging.com/?url=${encodeURIComponent(shortUrl)}`,
+      `https://cors.eu.org/${shortUrl}`,
     ];
 
     for (const proxyUrl of corsProxies) {
