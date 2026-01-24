@@ -183,32 +183,63 @@ async function resolveShortlink(shortUrl: string): Promise<string | null> {
       }
     }
 
-    // In browser, use CORS proxies to resolve the redirect
+    // In browser, try redirect resolver services first
+    const redirectResolvers = [
+      // Unshorten.me API - specifically designed for resolving redirects
+      {
+        url: `https://unshorten.me/json/${encodeURIComponent(shortUrl)}`,
+        extract: (text: string) => {
+          try {
+            const json = JSON.parse(text);
+            return json.resolved_url || json.url || null;
+          } catch {
+            return null;
+          }
+        },
+      },
+      // WhereGoes API - another redirect resolver
+      {
+        url: `https://wheregoes.com/api?url=${encodeURIComponent(shortUrl)}`,
+        extract: (text: string) => {
+          try {
+            const json = JSON.parse(text);
+            return json.destination || null;
+          } catch {
+            return null;
+          }
+        },
+      },
+    ];
+
+    // Try redirect resolvers
+    for (const resolver of redirectResolvers) {
+      try {
+        const response = await fetchWithTimeout(resolver.url);
+        if (response.ok) {
+          const text = await response.text();
+          const resolved = resolver.extract(text);
+          if (resolved && resolved.includes('pinterest.com')) {
+            return resolved;
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    // Fallback: Try proxies and extract from HTML response
     const corsProxies = [
       `https://api.allorigins.win/raw?url=${encodeURIComponent(shortUrl)}`,
       `https://test.cors.workers.dev/?${encodeURIComponent(shortUrl)}`,
-      `https://cors.sh/${shortUrl}`,
-      `https://cors.x2u.in/${shortUrl}`,
       `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(shortUrl)}`,
-      `https://corsproxy.io/?${encodeURIComponent(shortUrl)}`,
-      `https://cors-proxy.thebugging.com/?url=${encodeURIComponent(shortUrl)}`,
-      `https://cors.eu.org/${shortUrl}`,
     ];
 
     for (const proxyUrl of corsProxies) {
       try {
         const response = await fetchWithTimeout(proxyUrl);
-        const finalUrl = response.url;
-
-        // Check if we got redirected to a pinterest.com URL
-        if (finalUrl && finalUrl.includes('pinterest.com')) {
-          return finalUrl;
-        }
-
-        // If the proxy returned HTML, try to extract the redirect URL from it
         const text = await response.text();
 
-        // Look for pinterest.com URLs in the response
+        // Look for pinterest.com URLs in the response HTML
         const pinterestMatch = text.match(
           /https?:\/\/(?:www\.)?pinterest\.com\/[^"'\s<>]+\/[^"'\s<>]+/i,
         );
@@ -216,7 +247,6 @@ async function resolveShortlink(shortUrl: string): Promise<string | null> {
           return pinterestMatch[0];
         }
       } catch {
-        // Try next proxy
         continue;
       }
     }
