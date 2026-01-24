@@ -1,0 +1,88 @@
+.board-input-container {
+  width: 100%;
+  max-width: 600px;
+}
+
+.board-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+}
+
+.board-input-wrapper:focus-within {
+  border-color: var(--color-primary);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 30px rgba(230, 0, 35, 0.2);
+}
+
+.board-input-wrapper.has-error {
+  border-color: var(--color-error);
+}
+
+.input-icon {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--color-primary);
+}
+
+.board-input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  color: var(--color-text);
+  font-family: inherit;
+}
+
+.board-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.board-input:disabled {
+  opacity: 0.6;
+}
+
+.clear-button {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  transition: all 0.2s ease;
+}
+
+.clear-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--color-text);
+}
+
+.clear-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.error-message {
+  margin-top: 8px;
+  padding: 0 20px;
+  font-size: 0.875rem;
+  color: var(--color-error);
+}
+
+.hint {
+  margin-top: 8px;
+  padding: 0 20px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}

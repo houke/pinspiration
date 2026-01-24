@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "enables the default permissions",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://www.pinterest.com/*"
+        },
+        {
+          "url": "https://api.allorigins.win/*"
+        },
+        {
+          "url": "https://corsproxy.io/*"
+        }
+      ],
+      "deny": []
+    }
+  ]
+}
