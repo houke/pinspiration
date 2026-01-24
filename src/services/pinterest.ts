@@ -92,17 +92,12 @@ async function raceProxies(
 
   // Create fetch promises for all proxies
   const fetchPromises = corsProxies.map(async (proxy) => {
-    try {
-      const response = await fetchWithTimeout(proxy.buildUrl(targetUrl));
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const rawText = await response.text();
-      const content = proxy.extractContent(rawText);
-      if (!validateFn(content)) throw new Error('Invalid response content');
-      return content;
-    } catch (e) {
-      // console.warn('Proxy failed:', e);
-      throw e;
-    }
+    const response = await fetchWithTimeout(proxy.buildUrl(targetUrl));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const rawText = await response.text();
+    const content = proxy.extractContent(rawText);
+    if (!validateFn(content)) throw new Error('Invalid response content');
+    return content;
   });
 
   return Promise.any(fetchPromises);
@@ -139,16 +134,50 @@ async function resolveShortlink(shortUrl: string): Promise<string | null> {
       return shortUrl; // Not a shortlink, return as-is
     }
 
-    // Use fetch to follow redirects
-    const fetchFn = isTauri() ? tauriFetch : fetch;
-    const response = await fetchWithTimeout(shortUrl);
+    // If in Tauri, we can fetch directly without CORS issues
+    if (isTauri()) {
+      try {
+        const response = await fetchWithTimeout(shortUrl);
+        const finalUrl = response.url;
+        if (finalUrl && finalUrl.includes('pinterest.com')) {
+          return finalUrl;
+        }
+      } catch (e) {
+        console.error('Tauri shortlink resolution failed:', e);
+        return null;
+      }
+    }
 
-    // Get the final URL after redirects
-    const finalUrl = response.url;
+    // In browser, use CORS proxies to resolve the redirect
+    const corsProxies = [
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(shortUrl)}`,
+      `https://corsproxy.io/?${encodeURIComponent(shortUrl)}`,
+    ];
 
-    // Verify it's a valid Pinterest board URL
-    if (finalUrl && finalUrl.includes('pinterest.com')) {
-      return finalUrl;
+    for (const proxyUrl of corsProxies) {
+      try {
+        const response = await fetchWithTimeout(proxyUrl);
+        const finalUrl = response.url;
+
+        // Check if we got redirected to a pinterest.com URL
+        if (finalUrl && finalUrl.includes('pinterest.com')) {
+          return finalUrl;
+        }
+
+        // If the proxy returned HTML, try to extract the redirect URL from it
+        const text = await response.text();
+
+        // Look for pinterest.com URLs in the response
+        const pinterestMatch = text.match(
+          /https?:\/\/(?:www\.)?pinterest\.com\/[^"'\s<>]+\/[^"'\s<>]+/i,
+        );
+        if (pinterestMatch) {
+          return pinterestMatch[0];
+        }
+      } catch {
+        // Try next proxy
+        continue;
+      }
     }
 
     return null;
@@ -196,15 +225,23 @@ export async function fetchBoardDeep(boardUrl: string): Promise<Pin[]> {
         const pins = jsonData?.props?.initialReduxState?.pins; // Try direct path
 
         if (pins) {
-          Object.values(pins).forEach((pin: any) => {
-            if (pin.images?.orig?.url) {
+          Object.values(pins).forEach((pin: unknown) => {
+            const p = pin as {
+              id?: string;
+              images?: { orig?: { url?: string } };
+              title?: string;
+              pinner?: { username?: string };
+              description?: string;
+              created_at?: string;
+            };
+            if (p.images?.orig?.url) {
               foundPins.push({
-                title: pin.title || pin.pinner?.username || 'Untitled Pin',
-                description: pin.description || '',
-                imageUrl: pin.images.orig.url,
-                link: `https://www.pinterest.com/pin/${pin.id}/`,
-                author: pin.pinner?.username || '',
-                pubDate: pin.created_at || '',
+                title: p.title || p.pinner?.username || 'Untitled Pin',
+                description: p.description || '',
+                imageUrl: p.images.orig.url,
+                link: `https://www.pinterest.com/pin/${p.id}/`,
+                author: p.pinner?.username || '',
+                pubDate: p.created_at || '',
               });
             }
           });
@@ -238,8 +275,23 @@ export async function fetchBoardDeep(boardUrl: string): Promise<Pin[]> {
               (data['@type'] === 'ItemList' ? data.itemListElement : null);
 
             if (Array.isArray(items)) {
-              items.forEach((item: any) => {
-                const p = item.item || item;
+              items.forEach((item: unknown) => {
+                const i = item as {
+                  item?: unknown;
+                  image?: string;
+                  name?: string;
+                  description?: string;
+                  url?: string;
+                  author?: { name?: string };
+                };
+                const p =
+                  (i.item as {
+                    image?: string;
+                    name?: string;
+                    description?: string;
+                    url?: string;
+                    author?: { name?: string };
+                  }) || i;
                 if (p.image) {
                   foundPins.push({
                     title: p.name || 'Untitled Pin',
@@ -252,7 +304,9 @@ export async function fetchBoardDeep(boardUrl: string): Promise<Pin[]> {
                 }
               });
             }
-          } catch {}
+          } catch {
+            // JSON parsing failed, skip this script tag
+          }
         });
       }
     }
@@ -325,7 +379,7 @@ export async function fetchPinterestBoard(
       rssUrl,
       (text) => text.includes('<rss') || text.includes('<item>'),
     );
-  } catch (e) {
+  } catch {
     // All proxies failed for RSS, try deep fetch as fallback
     console.warn('All RSS proxies failed, falling back to deep fetch');
   }
