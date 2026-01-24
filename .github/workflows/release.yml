@@ -120,6 +120,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
+          tauriScript: npx @tauri-apps/cli
 
   # Build Tauri app for Windows
   build-tauri-windows:
@@ -147,6 +148,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
+          tauriScript: npx @tauri-apps/cli
 
   # Build Tauri app for Linux
   build-tauri-linux:
@@ -179,3 +181,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
+          tauriScript: npx @tauri-apps/cli
